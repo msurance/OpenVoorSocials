@@ -26,39 +26,51 @@ _AUDIO_HINT = (
     " music allowed, no speech, no voices, no singing."
 )
 
-# Multiple motion styles per category — rotated by post_id hash so the same
+# Concrete, subtle motion per category — rotated by post_id hash so the same
 # post always gets the same style, but different posts vary naturally.
+# H3's "quality" prompt expansion then adapts it to what is actually in the image.
 _MOTION_PROMPTS = {
     'love': [
-        'Gentle bokeh drift, soft warm light slowly brightening, romantic depth-of-field pulse, stillness with heartbeat energy.',
-        'Slow cinematic push-in, golden hour glow intensifying, subtle lens flare drift across the frame.',
-        'Soft parallax between subject and background, warm candlelight flicker, intimate and unhurried.',
+        'Realistic, subtle natural motion. The people stay in place: gentle breathing, a soft blink, '
+        'a small warm smile, slight head movement, hair moving lightly. Very slow, smooth camera push-in.',
+        'Realistic, intimate moment. A soft glance, a slow natural smile, relaxed shoulders, '
+        'warm light gently shifting. Slow, steady camera drift to the side.',
     ],
     'friends': [
-        'Light ambient movement in the background, natural laugh-energy ripple, warm social atmosphere.',
-        'Gentle handheld sway, café background buzz, spontaneous candid energy, bright mid-afternoon light.',
-        'Subtle zoom-out revealing more of the scene, background crowd softly animating, upbeat warmth.',
+        'Realistic, candid moment. The people stay in place: natural laughter, small hand gestures, '
+        'a glance between friends, relaxed posture. Slow, steady camera push-in.',
+        'Realistic, relaxed social scene. Subtle natural movement, a smile, a nod, a sip of a drink, '
+        'background softly alive. Slow, smooth camera drift.',
     ],
     'travel': [
-        'Slow cinematic pan revealing the landscape, golden light shifting across the scene, sense of arrival.',
-        'Gentle camera drift forward as if walking into the scene, atmospheric haze, wanderlust energy.',
-        'Parallax depth pull between foreground and horizon, natural wind movement, epic stillness.',
+        'Realistic travel moment. The person takes in the view: slow natural head turn, gentle breathing, '
+        'hair and clothes moving lightly in the wind, clouds drifting. Slow, smooth camera push-in.',
+        'Realistic scenic moment. Natural wind in trees or water, light slowly shifting, the person '
+        'moves only slightly. Slow, steady camera pan.',
     ],
     'sports': [
-        'Subtle dynamic energy pulse, motion blur ripple on background, athletic readiness, focused tension.',
-        'Slow zoom in on the subject, environment softly energising around them, momentum building.',
-        'Gentle camera tilt with depth shimmer, crisp morning light, outdoor freshness, movement potential.',
+        'Realistic sports moment. Controlled natural movement: steady breathing, a focused look, '
+        'a small preparatory motion, crisp light. Slow, steady camera push-in.',
+        'Realistic active scene. Smooth, natural, believable body movement at a calm pace, '
+        'focused expression. Slow, smooth camera drift.',
     ],
     'parents': [
-        'Soft afternoon light slowly shifting, cozy domestic warmth, quiet tenderness, unhurried pace.',
-        'Gentle parallax between subject and family-life background details, safe and warm atmosphere.',
-        'Slow subtle push-in, window light brightening, peaceful kitchen or living room energy.',
+        'Realistic family moment. Gentle natural movement: a soft smile, a tender glance, '
+        'slight head movement, calm breathing, warm window light. Very slow, smooth camera push-in.',
+        'Realistic, cozy home scene. Quiet natural gestures, relaxed posture, soft light gently '
+        'shifting. Slow, steady camera drift.',
     ],
 }
 _DEFAULT_PROMPTS = [
-    'Gentle camera movement, soft ambient animation, cinematic warmth.',
-    'Slow atmospheric drift, natural light shift, serene and engaging.',
+    'Realistic, subtle natural motion: gentle breathing, a soft blink, slight head movement. '
+    'Very slow, smooth camera push-in.',
 ]
+
+# Appended to every prompt: H3 tends to warp people when motion gets too large.
+_STABILITY_HINT = (
+    " Keep faces, hands and bodies stable and anatomically correct, no morphing,"
+    " no sudden movements, background stays still apart from soft light changes."
+)
 
 
 def _pick_motion_prompt(category: str, post_id: str) -> str:
@@ -97,7 +109,7 @@ def generate_video(post_id: str, image_path_relative: str, category: str, week_n
         image_url = f"{settings.BASE_URL}{settings.MEDIA_URL}{image_path_relative}"
         logger.info("Raw image not found, using branded image for video generation")
 
-    prompt = _pick_motion_prompt(category, post_id) + _AUDIO_HINT
+    prompt = _pick_motion_prompt(category, post_id) + _STABILITY_HINT + _AUDIO_HINT
 
     logger.info("Submitting video job for post %s (image=%s)", post_id, image_url)
 
@@ -110,8 +122,9 @@ def generate_video(post_id: str, image_path_relative: str, category: str, week_n
             "image_url": image_url,
             "duration": _DURATION_S,
             "resolution": _RESOLUTION,
-            # Our motion prompts are hand-tuned per category; don't let fal rewrite them
-            "prompt_expansion_mode": "disabled",
+            # Lets H3 adapt our generic motion prompt to the actual image content
+            # (adds up to ~30s; fal lists no separate charge for it)
+            "prompt_expansion_mode": "quality",
         },
         timeout=30,
     )
