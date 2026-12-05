@@ -11,7 +11,7 @@ from apps.content.services.video_generator import generate_video
 
 logger = logging.getLogger(__name__)
 
-_MAX_WORKERS = 3  # Kling AI rate-limit safety
+_MAX_WORKERS = 3  # fal.ai rate-limit safety
 
 
 class Command(BaseCommand):

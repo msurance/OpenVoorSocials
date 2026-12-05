@@ -9,7 +9,22 @@ from apps.content.services.branding import apply_video_branding
 
 logger = logging.getLogger(__name__)
 
-_FAL_ENDPOINT = "https://queue.fal.run/fal-ai/kling-video/v1.6/standard/image-to-video"
+# MiniMax H3 Max (Hailuo-03). No aspect_ratio param: output follows the input
+# image, so the 9:16 raw image yields a 9:16 reel. Always generates audio.
+# Billed per second: 5s @ 768P = $0.40 at fal's standard rate (Dec 2026).
+_FAL_ENDPOINT = "https://queue.fal.run/minimax/h3-max/image-to-video"
+_RESOLUTION = "768P"
+_DURATION_S = 5
+_POLL_INTERVAL_S = 5
+_POLL_ATTEMPTS = 120  # 10 minutes
+
+# H3 generates audio jointly with the video, so let it match the scene (ambience,
+# fitting soft music). Speech is excluded: it comes out as invented words or the
+# wrong language for a Flemish audience.
+_AUDIO_HINT = (
+    " Audio: sound that naturally matches the scene and mood, soft fitting background"
+    " music allowed, no speech, no voices, no singing."
+)
 
 # Multiple motion styles per category — rotated by post_id hash so the same
 # post always gets the same style, but different posts vary naturally.
@@ -62,16 +77,17 @@ def _fal_headers():
 
 def generate_video(post_id: str, image_path_relative: str, category: str, week_number: int, year: int) -> str:
     """
-    Generate a 5-second video from the post image using Kling AI via fal.ai REST API.
+    Generate a 5-second video from the post image using MiniMax H3 Max via fal.ai REST API.
     Uses the queue endpoint with polling — no fal_client SDK (avoids auto-upload 403).
-    Uses the raw (unbranded) image as Kling input when available, then applies banner via ffmpeg.
+    Uses the raw (unbranded) image as input when available, then applies banner via ffmpeg.
     Returns relative path within MEDIA_ROOT, e.g. 'posts/2026/15/uuid.mp4'.
     """
     abs_image_path = Path(settings.MEDIA_ROOT) / image_path_relative
     if not abs_image_path.exists():
         raise FileNotFoundError(f"Image not found: {abs_image_path}")
 
-    # Use raw (unbranded) image for Kling AI — better animation without static banner
+    # Use raw (unbranded) 9:16 image — better animation without static banner, and
+    # H3 takes its aspect ratio from the input image
     raw_path = abs_image_path.parent / f"{abs_image_path.stem}_raw.png"
     if raw_path.exists():
         raw_relative = str(raw_path.relative_to(Path(settings.MEDIA_ROOT))).replace('\\', '/')
@@ -81,7 +97,7 @@ def generate_video(post_id: str, image_path_relative: str, category: str, week_n
         image_url = f"{settings.BASE_URL}{settings.MEDIA_URL}{image_path_relative}"
         logger.info("Raw image not found, using branded image for video generation")
 
-    motion_prompt = _pick_motion_prompt(category, post_id)
+    prompt = _pick_motion_prompt(category, post_id) + _AUDIO_HINT
 
     logger.info("Submitting video job for post %s (image=%s)", post_id, image_url)
 
@@ -90,23 +106,28 @@ def generate_video(post_id: str, image_path_relative: str, category: str, week_n
         _FAL_ENDPOINT,
         headers=_fal_headers(),
         json={
-            "prompt": motion_prompt,
+            "prompt": prompt,
             "image_url": image_url,
-            "duration": "5",
-            "aspect_ratio": "9:16",
+            "duration": _DURATION_S,
+            "resolution": _RESOLUTION,
+            # Our motion prompts are hand-tuned per category; don't let fal rewrite them
+            "prompt_expansion_mode": "disabled",
         },
         timeout=30,
     )
-    resp.raise_for_status()
+    if not resp.ok:
+        # Surface fal's reason (e.g. exhausted balance) instead of a bare HTTP status
+        raise RuntimeError(f"fal.ai submit failed ({resp.status_code}): {resp.text[:300]}")
     job = resp.json()
     request_id = job["request_id"]
     status_url = job["status_url"]
     response_url = job["response_url"]
     logger.info("Video job queued: request_id=%s", request_id)
 
-    # Step 2: Poll until complete (max 5 minutes)
-    for attempt in range(60):
-        time.sleep(5)
+    # Step 2: Poll until complete. Giving up early still costs the full job,
+    # so allow generous time.
+    for attempt in range(_POLL_ATTEMPTS):
+        time.sleep(_POLL_INTERVAL_S)
         status_resp = requests.get(status_url, headers=_fal_headers(), timeout=15)
         status_resp.raise_for_status()
         status = status_resp.json().get("status")
@@ -116,7 +137,7 @@ def generate_video(post_id: str, image_path_relative: str, category: str, week_n
         if status in ("FAILED", "CANCELLED"):
             raise RuntimeError(f"fal.ai video job {request_id} ended with status: {status}")
     else:
-        raise TimeoutError(f"fal.ai video job {request_id} did not complete within 5 minutes")
+        raise TimeoutError(f"fal.ai video job {request_id} did not complete within 10 minutes")
 
     # Step 3: Fetch result
     result_resp = requests.get(response_url, headers=_fal_headers(), timeout=15)

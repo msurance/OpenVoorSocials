@@ -684,7 +684,7 @@ class SocialPostAdmin(admin.ModelAdmin):
         if success_count:
             self.message_user(request, f'{success_count} afbeelding(en) opnieuw gegenereerd.', messages.SUCCESS)
 
-    @admin.action(description='Video genereren (Kling AI — async)')
+    @admin.action(description='Video genereren (MiniMax H3 — async)')
     def generate_video(self, request, queryset):
         import threading
         from apps.content.services.video_generator import generate_video as gen_video

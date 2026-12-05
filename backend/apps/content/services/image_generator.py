@@ -49,7 +49,7 @@ def _extract_image_bytes(result) -> bytes:
 def generate_image(post_id: str, image_prompt: str, week_number: int, year: int, category: str = 'love') -> str:
     """
     Generate a 9:16 image via Gemini, apply category branding overlay, persist to MEDIA_ROOT.
-    Also saves a raw (unbranded) backup as uuid_raw.png for clean Kling AI input.
+    Also saves a raw (unbranded) backup as uuid_raw.png for clean video-model input.
     Returns the relative path within MEDIA_ROOT, e.g. 'posts/2026/14/uuid.png'.
     """
     client = genai.Client(
@@ -79,9 +79,9 @@ def generate_image(post_id: str, image_prompt: str, week_number: int, year: int,
     abs_dir = Path(settings.MEDIA_ROOT) / relative_dir
     abs_dir.mkdir(parents=True, exist_ok=True)
 
-    # Save raw backup — used by video generator for clean Kling AI input.
+    # Save raw backup — used by video generator for clean video-model input.
     # Gemini returns JPEG; re-encode to PNG so the .png the video step serves to
-    # Kling really is a PNG (Django's static serve types it by extension).
+    # the video model really is a PNG (Django's static serve types it by extension).
     raw_path = abs_dir / f"{post_id}_raw.png"
     Image.open(io.BytesIO(image_bytes)).convert('RGB').save(raw_path, 'PNG')
 
