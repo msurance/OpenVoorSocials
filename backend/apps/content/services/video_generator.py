@@ -17,6 +17,8 @@ _RESOLUTION = "768P"
 _DURATION_S = 5
 _POLL_INTERVAL_S = 5
 _POLL_ATTEMPTS = 120  # 10 minutes
+# "disabled" sends our prompt verbatim; "quality" lets H3 rewrite it per image
+_PROMPT_EXPANSION = "disabled"
 
 # H3 generates audio jointly with the video, so let it match the scene (ambience,
 # fitting soft music). Speech is excluded: it comes out as invented words or the
@@ -65,16 +67,13 @@ _DEFAULT_PROMPTS = [
     'Very slow, smooth camera push-in.',
 ]
 
-# Appended to every prompt: H3 tends to warp people when motion gets too large,
-# and (especially with prompt expansion) invents cinematic light such as sun rays
-# appearing indoors. Lighting must stay exactly as in the photo.
+# Appended to every prompt. Phrased ONLY positively: video models handle negation
+# poorly, so "no sun rays, no lens flares" actually primed H3 to draw them.
+# Never list unwanted things here.
 _STABILITY_HINT = (
-    " Keep faces, hands and bodies stable and anatomically correct, no morphing,"
-    " no sudden movements, background stays still."
-    " Lighting stays exactly as in the original photo and constant throughout:"
-    " no new light sources, no sun rays, no light beams, no lens flares, no glow,"
-    " no flicker, no brightness or colour changes. No special effects or visual effects:"
-    " no particles, no sparkles, no animated bokeh, no glitter, no dreamy filters."
+    " Faces, hands and bodies remain stable, natural and anatomically correct;"
+    " movements are small and smooth. The lighting is the same natural lighting"
+    " as in the photo and stays constant from the first to the last frame."
     " Photorealistic, like real unedited phone footage."
 )
 
@@ -128,10 +127,7 @@ def generate_video(post_id: str, image_path_relative: str, category: str, week_n
             "image_url": image_url,
             "duration": _DURATION_S,
             "resolution": _RESOLUTION,
-            # Expansion rewrites our prompt into "cinematic" shots and adds effects
-            # (e.g. flickering warm light, sun rays indoors). Our prompts are concrete
-            # enough on their own, so keep them verbatim for realism.
-            "prompt_expansion_mode": "disabled",
+            "prompt_expansion_mode": _PROMPT_EXPANSION,
         },
         timeout=30,
     )
