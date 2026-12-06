@@ -28,13 +28,12 @@ _AUDIO_HINT = (
 
 # Concrete, subtle motion per category — rotated by post_id hash so the same
 # post always gets the same style, but different posts vary naturally.
-# H3's "quality" prompt expansion then adapts it to what is actually in the image.
 _MOTION_PROMPTS = {
     'love': [
         'Realistic, subtle natural motion. The people stay in place: gentle breathing, a soft blink, '
         'a small warm smile, slight head movement, hair moving lightly. Very slow, smooth camera push-in.',
-        'Realistic, intimate moment. A soft glance, a slow natural smile, relaxed shoulders, '
-        'warm light gently shifting. Slow, steady camera drift to the side.',
+        'Realistic, intimate moment. A soft glance, a slow natural smile, relaxed shoulders. '
+        'Slow, steady camera drift to the side.',
     ],
     'friends': [
         'Realistic, candid moment. The people stay in place: natural laughter, small hand gestures, '
@@ -45,20 +44,20 @@ _MOTION_PROMPTS = {
     'travel': [
         'Realistic travel moment. The person takes in the view: slow natural head turn, gentle breathing, '
         'hair and clothes moving lightly in the wind, clouds drifting. Slow, smooth camera push-in.',
-        'Realistic scenic moment. Natural wind in trees or water, light slowly shifting, the person '
+        'Realistic scenic moment. Natural wind in trees or water, the person '
         'moves only slightly. Slow, steady camera pan.',
     ],
     'sports': [
         'Realistic sports moment. Controlled natural movement: steady breathing, a focused look, '
-        'a small preparatory motion, crisp light. Slow, steady camera push-in.',
+        'a small preparatory motion. Slow, steady camera push-in.',
         'Realistic active scene. Smooth, natural, believable body movement at a calm pace, '
         'focused expression. Slow, smooth camera drift.',
     ],
     'parents': [
         'Realistic family moment. Gentle natural movement: a soft smile, a tender glance, '
-        'slight head movement, calm breathing, warm window light. Very slow, smooth camera push-in.',
-        'Realistic, cozy home scene. Quiet natural gestures, relaxed posture, soft light gently '
-        'shifting. Slow, steady camera drift.',
+        'slight head movement, calm breathing. Very slow, smooth camera push-in.',
+        'Realistic, cozy home scene. Quiet natural gestures, relaxed posture. '
+        'Slow, steady camera drift.',
     ],
 }
 _DEFAULT_PROMPTS = [
@@ -66,10 +65,17 @@ _DEFAULT_PROMPTS = [
     'Very slow, smooth camera push-in.',
 ]
 
-# Appended to every prompt: H3 tends to warp people when motion gets too large.
+# Appended to every prompt: H3 tends to warp people when motion gets too large,
+# and (especially with prompt expansion) invents cinematic light such as sun rays
+# appearing indoors. Lighting must stay exactly as in the photo.
 _STABILITY_HINT = (
     " Keep faces, hands and bodies stable and anatomically correct, no morphing,"
-    " no sudden movements, background stays still apart from soft light changes."
+    " no sudden movements, background stays still."
+    " Lighting stays exactly as in the original photo and constant throughout:"
+    " no new light sources, no sun rays, no light beams, no lens flares, no glow,"
+    " no flicker, no brightness or colour changes. No special effects or visual effects:"
+    " no particles, no sparkles, no animated bokeh, no glitter, no dreamy filters."
+    " Photorealistic, like real unedited phone footage."
 )
 
 
@@ -122,9 +128,10 @@ def generate_video(post_id: str, image_path_relative: str, category: str, week_n
             "image_url": image_url,
             "duration": _DURATION_S,
             "resolution": _RESOLUTION,
-            # Lets H3 adapt our generic motion prompt to the actual image content
-            # (adds up to ~30s; fal lists no separate charge for it)
-            "prompt_expansion_mode": "quality",
+            # Expansion rewrites our prompt into "cinematic" shots and adds effects
+            # (e.g. flickering warm light, sun rays indoors). Our prompts are concrete
+            # enough on their own, so keep them verbatim for realism.
+            "prompt_expansion_mode": "disabled",
         },
         timeout=30,
     )
